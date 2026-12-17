@@ -7,10 +7,11 @@ Evidence reviewed from local development screenshots dated 2026-12-17. Runtime c
 | INFRA-001 | Keycloak 26.8.3 and PostgreSQL 16 containers running | Passed | 01-docker-containers.png |
 | INFRA-002 | PostgreSQL health check | Passed | Developer-reported CMD verification and Compose status |
 | INFRA-003 | Bootstrap administrator console access | Passed | 02-admin-console.png |
-| INFRA-004 | Permanent administrator login and temporary account removal | Pending | New admin console screenshot |
+| INFRA-004 | Permanent administrator login | Passed | Admin console screenshot reviewed |
+| INFRA-008 | Temporary administrator removal | Pending confirmation | Verify local-admin absent from master realm |
 | INFRA-005 | Master realm OIDC discovery metadata | Passed | 03-oidc-discovery.png |
 | INFRA-006 | Bootstrap user visible in master realm | Passed | 04-bootstrap-user.png |
-| INFRA-007 | Database persistence after container recreation | Pending | Before/after user and volume evidence |
+| INFRA-007 | Database persistence after container recreation | Passed (developer-reported) | Developer reported successful persistence and verification rerun |
 
 Screenshots may be retained locally. Automated verification is available via `scripts/verify.ps1`; CMD execution passed all six checks as reported by the developer. The bootstrap user screenshot alone does not prove persistence. No token exchange or application authentication has been verified. Do not publish credentials or tokens. Release remains pending until remaining checks pass.
 
@@ -27,4 +28,4 @@ Run `scripts\verify.cmd` in CMD (or `powershell -NoProfile -File .\scripts\verif
 | OIDC metadata smoke check | Passed |
 | PostgreSQL named volume mount | Passed |
 
-Permanent administrator setup and actual data persistence after recreation remain pending.
+Permanent administrator login was verified from the supplied screenshot. The developer subsequently reported successful persistence and verification rerun. Temporary administrator removal remains pending explicit confirmation.
