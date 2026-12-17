@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased — target v0.1.0
+## v0.1.0 — Infrastructure Foundation (2026-12-17)
 
 - Initial Docker Compose infrastructure for Keycloak and PostgreSQL.
 - Environment template and secret exclusions.
 - Architecture and local setup documentation.
+- CMD and PowerShell verification scripts; six CMD checks passed in local development.
+- Permanent administrator setup, temporary administrator removal and persistence verified as reported by the developer.
 
-Runtime verification is pending. No release tag has been created.
+Local development milestone; not production-ready. Git tag pending publication.
