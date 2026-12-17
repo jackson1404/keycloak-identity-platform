@@ -5,15 +5,26 @@ Evidence reviewed from local development screenshots dated 2026-12-17. Runtime c
 | ID | Check | Result | Verification reference |
 |---|---|---|---|
 | INFRA-001 | Keycloak 26.8.3 and PostgreSQL 16 containers running | Passed | 01-docker-containers.png |
-| INFRA-002 | PostgreSQL health check | Pending | Terminal output of docker compose ps |
+| INFRA-002 | PostgreSQL health check | Passed | Developer-reported CMD verification and Compose status |
 | INFRA-003 | Bootstrap administrator console access | Passed | 02-admin-console.png |
 | INFRA-004 | Permanent administrator login and temporary account removal | Pending | New admin console screenshot |
 | INFRA-005 | Master realm OIDC discovery metadata | Passed | 03-oidc-discovery.png |
 | INFRA-006 | Bootstrap user visible in master realm | Passed | 04-bootstrap-user.png |
 | INFRA-007 | Database persistence after container recreation | Pending | Before/after user and volume evidence |
 
-Screenshots may be retained locally. Automated verification is available via `scripts/verify.ps1`; execution results are pending. The bootstrap user screenshot alone does not prove persistence. No token exchange or application authentication has been verified. Do not publish credentials or tokens. Release remains pending until remaining checks pass.
+Screenshots may be retained locally. Automated verification is available via `scripts/verify.ps1`; CMD execution passed all six checks as reported by the developer. The bootstrap user screenshot alone does not prove persistence. No token exchange or application authentication has been verified. Do not publish credentials or tokens. Release remains pending until remaining checks pass.
 
 ## Verification workflow
 
-Run `powershell -NoProfile -File .\scripts\verify.ps1` from the repository root after startup. Record actual results here. A mounted volume alone does not prove data persistence; verify a permanent administrator after container recreation. No automated test execution has been recorded yet.
+Run `scripts\verify.cmd` in CMD (or `powershell -NoProfile -File .\scripts\verify.ps1` in PowerShell) from the repository root after startup. Record actual results here. A mounted volume alone does not prove data persistence; verify a permanent administrator after container recreation. The developer reported all six CMD checks passed on 2026-12-17 after commit `d901123`. This is developer-reported local execution, not independent CI verification.
+
+| Automated check | Result |
+|---|---|
+| Docker Engine | Passed |
+| Compose configuration | Passed |
+| PostgreSQL health | Passed |
+| Keycloak container state | Passed |
+| OIDC metadata smoke check | Passed |
+| PostgreSQL named volume mount | Passed |
+
+Permanent administrator setup and actual data persistence after recreation remain pending.
