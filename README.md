@@ -38,9 +38,15 @@ flowchart TD
     end
 ```
 
-## Automated verification (Windows PowerShell)
+## Automated verification (Windows CMD or PowerShell)
 
-After starting the services, run from the repository root:
+After starting the services, run from the repository root in CMD:
+
+```cmd
+scripts\verify.cmd
+```
+
+Alternatively, use PowerShell:
 
 ```powershell
 powershell -NoProfile -File .\scripts\verify.ps1
