@@ -26,3 +26,24 @@ Development mode is not production-ready. Never commit `.env`, credentials, toke
 
 - https://www.keycloak.org/getting-started/getting-started-docker
 - https://www.keycloak.org/server/configuration-production
+
+## Architecture
+
+```mermaid
+flowchart TD
+    A[Administrator browser] -->|Local port 8080| K[Keycloak]
+    subgraph Docker Compose
+        K -->|JDBC| P[(PostgreSQL 16)]
+        P --> V[(postgres_data volume)]
+    end
+```
+
+## Automated verification (Windows PowerShell)
+
+After starting the services, run from the repository root:
+
+```powershell
+powershell -NoProfile -File .\scripts\verify.ps1
+```
+
+The script checks Docker availability, Compose validity, PostgreSQL health, Keycloak container state, OIDC metadata and the mounted named volume. A failed check returns a nonzero exit code. Wait for Keycloak startup before running it. Permanent administrator login and persistence after container recreation remain manual tests. See [test results](docs/test-results.md). Screenshots are optional; report actual test outcomes instead.
