@@ -1,0 +1,6 @@
+# Optional for a fresh realm; startup import skips existing realms.
+services:
+  keycloak:
+    command: start-dev --import-realm
+    volumes:
+      - ./infrastructure/keycloak/realms:/opt/keycloak/data/import:ro

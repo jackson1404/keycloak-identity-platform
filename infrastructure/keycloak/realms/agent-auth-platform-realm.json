@@ -1,0 +1,40 @@
+{
+  "realm": "agent-auth-platform",
+  "enabled": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "employee",
+        "description": "Standard application user"
+      },
+      {
+        "name": "manager",
+        "description": "Manager role"
+      },
+      {
+        "name": "app-admin",
+        "description": "Application administrator"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "employees",
+      "realmRoles": [
+        "employee"
+      ]
+    },
+    {
+      "name": "managers",
+      "realmRoles": [
+        "manager"
+      ]
+    },
+    {
+      "name": "app-admins",
+      "realmRoles": [
+        "app-admin"
+      ]
+    }
+  ]
+}
