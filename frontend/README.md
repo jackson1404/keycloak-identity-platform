@@ -1,0 +1,58 @@
+# ChainPilot identity frontend
+
+React + Vite application connected to the existing Keycloak realm. Login uses Authorization Code Flow with PKCE S256. The authenticated screen shows profile information and realm roles. Logout returns to the app. The adapter keeps tokens in memory; the UI does not print tokens or write them to persistent storage.
+
+## Windows CMD setup
+
+Use Node.js 22.12+ (or a compatible current Node LTS). Start Keycloak from the repository root:
+
+```cmd
+docker compose up -d
+cd frontend
+copy .env.example .env
+npm ci
+npm run dev
+```
+
+Do not overwrite an existing frontend `.env`. Open http://localhost:5173/ using localhost consistently, not 127.0.0.1. Vite exits if port 5173 is occupied so it cannot silently choose a different callback port.
+
+## Keycloak configuration
+
+Select realm `agent-auth-platform` and client `agent-gateway-ui`:
+
+| Setting | Value |
+| --- | --- |
+| Client authentication | Off |
+| Standard flow | On |
+| Require PKCE | On, S256 |
+| Root URL | http://localhost:5173 |
+| Home URL | http://localhost:5173/ |
+| Valid redirect URIs | http://localhost:5173/ |
+| Valid post logout redirect URIs | http://localhost:5173/ |
+| Web origins | http://localhost:5173 |
+
+The earlier development wildcard `http://localhost:5173/*` also covers this app; it can now be narrowed to the exact root callback above. Other grants remain disabled for this public client. No client secret belongs in a VITE variable: all VITE variables are public browser configuration.
+
+Click Continue with project identity, authenticate with an application-realm user, then confirm username and roles. `platform-admin` belongs to master and should not be used for application login. A valid existing SSO session may sign you in automatically. Reload should restore your session through Keycloak. Logout should return to the anonymous screen.
+
+If initialization fails, confirm Keycloak is running and the realm/client/URLs above exist. If the login form rejects credentials, check the user in the application realm. Check group membership and role mappers if roles are absent.
+
+## Build and limits
+
+```cmd
+npm run build
+npm run preview
+```
+
+The session iframe is disabled for local development; remote logout is detected on a later failed refresh rather than instantly. Token refresh runs periodically and on expiry. Role display is informational: future backend APIs must independently validate audience, issuer, signature, expiry, permissions and ownership. This milestone implements browser identity only; API calls and agent execution are future work. Frontend code cannot authorize access to protected backend data by itself.
+
+## Acceptance checks (local execution pending)
+
+- App loads on port 5173 and redirects to the intended realm for login.
+- Valid application user returns to the app with profile and roles.
+- Invalid credentials stay on Keycloak with an error.
+- Reload restores an active session; logout returns to the app.
+- An ended session clears profile information after refresh failure.
+- No tokens appear in the UI or localStorage.
+
+Reference: https://www.keycloak.org/securing-apps/javascript-adapter

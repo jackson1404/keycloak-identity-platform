@@ -5,3 +5,7 @@
 *.key
 backups/
 realm-export*.json
+
+node_modules/
+dist/
+*.log

@@ -16,7 +16,7 @@ Keycloak connects to PostgreSQL over the internal Compose network. Database data
 
 ## Scope
 
-Initial milestone: local infrastructure only. Realm provisioning, application clients, service identities, token exchange, hardening and experimental ID-JAG compatibility are future milestones. Application integration belongs in the separate AgentAuth Gateway repository.
+This repository includes Keycloak infrastructure, an application realm baseline, a branded login theme and a React + Vite frontend under `frontend/`. Backend authorization, agent identities and delegated access are later milestones.
 
 ## Security
 
@@ -53,3 +53,16 @@ powershell -NoProfile -File .\scripts\verify.ps1
 ```
 
 The script checks Docker availability, Compose validity, PostgreSQL health, Keycloak container state, OIDC metadata and the mounted named volume. A failed check returns a nonzero exit code. Wait for Keycloak startup before running it. Permanent administrator login and persistence after container recreation remain manual tests. See [test results](docs/test-results.md). Screenshots are optional; report actual test outcomes instead.
+
+## React + Vite frontend
+
+See [frontend setup](frontend/README.md). With Keycloak running, use Windows CMD:
+
+```cmd
+cd frontend
+copy .env.example .env
+npm ci
+npm run dev
+```
+
+Open http://localhost:5173/ and sign in using an application-realm user. Use the existing `agent-gateway-ui` client with Standard Flow and PKCE S256. Public client configuration contains no secret. Frontend production build passed during implementation; end-to-end login against the developer's local Keycloak remains pending.
