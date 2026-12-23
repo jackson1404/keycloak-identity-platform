@@ -1,0 +1,49 @@
+/* ChainPilot branding for Keycloak's existing login and recovery screens. */
+.login-pf body.chainpilot-themed {
+  background: #090e19 none;
+  color: #f8fafc;
+  min-height: 100vh;
+  margin: 0;
+  padding: 0 0 0 41%;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.chainpilot-brand {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 18px auto 18px 24px;
+  width: calc(41% - 24px);
+  border-radius: 18px 0 0 18px;
+  padding: 36px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: white;
+  background: linear-gradient(150deg, #1641e8 0%, #29349d 67%, #312c82 100%);
+}
+.chainpilot-brand-name { font-size: 11px; letter-spacing: .3em; }
+.chainpilot-brand h2 { max-width: 300px; margin: 22px 0 14px; font-size: 30px; line-height: 1.15; font-weight: 700; }
+.chainpilot-brand p:not(.chainpilot-brand-name) { max-width: 300px; font-size: 13px; line-height: 1.5; }
+.chainpilot-features { display: grid; gap: 12px; margin-bottom: 10vh; }
+.chainpilot-feature { border: 1px solid #ffffff42; border-radius: 10px; padding: 14px; background: #ffffff18; }
+.chainpilot-feature strong, .chainpilot-feature span { display: block; }
+.chainpilot-feature span { margin-top: 4px; font-size: 12px; color: #e0e7ff; }
+.chainpilot-themed .login-pf-page { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; padding: 40px 8%; }
+.chainpilot-themed #kc-header { color: #f8fafc; margin: 0 auto 24px; }
+.chainpilot-themed #kc-header-wrapper { font-size: 0; padding: 0; }
+.chainpilot-themed #kc-header-wrapper::after { content: "CHAINPILOT AI"; font-size: 14px; letter-spacing: .25em; color: #60a5fa; }
+.chainpilot-themed .card-pf { width: 100%; max-width: 470px; margin: 0 auto; padding: 34px; border: 1px solid #303540; border-radius: 18px; background: #1c1c1e; box-shadow: none; color: #f8fafc; }
+.chainpilot-themed #kc-page-title { color: #fff; font-weight: 700; }
+.chainpilot-themed label, .chainpilot-themed .checkbox { color: #e2e8f0; }
+.chainpilot-themed input.form-control { color: #fff; background: #272b33; border: 1px solid #64748b; border-radius: 8px; min-height: 42px; }
+.chainpilot-themed input.form-control:focus { border-color: #60a5fa; outline: 2px solid #60a5fa; outline-offset: 1px; }
+.chainpilot-themed .btn-primary, .chainpilot-themed input[type=submit] { background: #307bf5; border-color: #307bf5; border-radius: 9px; font-weight: 600; }
+.chainpilot-themed a { color: #78b5ff; }
+.chainpilot-themed #kc-info-wrapper { background: transparent; }
+@media (max-width: 767px) {
+  .login-pf body.chainpilot-themed { padding: 0; }
+  .chainpilot-brand { position: static; width: auto; min-height: auto; margin: 12px; padding: 24px; border-radius: 14px; }
+  .chainpilot-brand h2 { font-size: 24px; }
+  .chainpilot-features { display: none; }
+  .chainpilot-themed .login-pf-page { min-height: auto; padding: 20px 16px 40px; }
+  .chainpilot-themed .card-pf { padding: 24px; }
+}

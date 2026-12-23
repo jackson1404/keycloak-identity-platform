@@ -24,6 +24,8 @@ services:
       KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
       KC_HOSTNAME: http://localhost:8080
       KC_HEALTH_ENABLED: 'true'
+    volumes:
+      - ./themes/bc-ai:/opt/keycloak/themes/bc-ai:ro
     ports:
       - '127.0.0.1:8080:8080'
     depends_on:
