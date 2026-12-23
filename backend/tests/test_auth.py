@@ -12,6 +12,7 @@ from app.main import app
 
 ISSUER = "http://localhost:8080/realms/agent-auth-platform"
 CLIENT_ID = "agent-gateway-ui"
+AUDIENCE = "agent-gateway-api"
 PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PUBLIC_KEY = PRIVATE_KEY.public_key()
 
@@ -19,11 +20,12 @@ SETTINGS = Settings(
     issuer=ISSUER,
     jwks_url=f"{ISSUER}/protocol/openid-connect/certs",
     client_id=CLIENT_ID,
+    audience=AUDIENCE,
     cors_origins=("http://localhost:5173",),
 )
 
 
-def make_token(**overrides):
+def make_token(*, omit=(), **overrides):
     now = int(time.time())
     claims = {
         "iss": ISSUER,
@@ -32,12 +34,15 @@ def make_token(**overrides):
         "name": "Jackson Example",
         "email": "jackson@example.test",
         "azp": CLIENT_ID,
+        "aud": [AUDIENCE, "account"],
         "typ": "Bearer",
         "iat": now,
         "exp": now + 300,
         "realm_access": {"roles": ["employee"]},
     }
     claims.update(overrides)
+    for claim in omit:
+        claims.pop(claim, None)
     return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256")
 
 
@@ -120,3 +125,30 @@ def test_manager_summary_allows_manager(client):
     assert response.status_code == 200
     assert response.json()["message"] == "Manager access granted"
     assert "manager" in response.json()["roles"]
+
+
+@pytest.mark.parametrize("audience", [AUDIENCE, [AUDIENCE], ["account", AUDIENCE]])
+def test_accepts_expected_audience(audience):
+    claims = verify_access_token(make_token(aud=audience), SETTINGS)
+    assert claims["aud"] == audience
+
+
+@pytest.mark.parametrize("audience", ["another-api", ["account"], [], None])
+def test_rejects_wrong_or_empty_audience(audience):
+    with pytest.raises(TokenVerificationError):
+        verify_access_token(make_token(aud=audience), SETTINGS)
+
+
+@pytest.mark.parametrize("path", ["/api/me", "/api/manager/summary"])
+@pytest.mark.parametrize("token_case", ["wrong", "missing"])
+def test_api_rejects_invalid_audience_before_role_check(client, path, token_case):
+    # The user has the manager role, but the token is not intended for this API.
+    roles = {"roles": ["manager"]}
+    token = (
+        make_token(aud="another-api", realm_access=roles)
+        if token_case == "wrong"
+        else make_token(omit=("aud",), realm_access=roles)
+    )
+    response = client.get(path, headers=auth_header(token))
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"

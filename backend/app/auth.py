@@ -11,7 +11,7 @@ from jwt.exceptions import PyJWKClientError, PyJWTError
 from .config import Settings, get_settings
 
 ALGORITHMS = ["RS256"]
-REQUIRED_CLAIMS = ["exp", "iat", "iss", "sub", "azp"]
+REQUIRED_CLAIMS = ["exp", "iat", "iss", "sub", "azp", "aud"]
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -42,7 +42,8 @@ def verify_access_token(token: str, settings: Settings) -> dict[str, Any]:
             key,
             algorithms=ALGORITHMS,
             issuer=settings.issuer,
-            options={"require": REQUIRED_CLAIMS, "verify_aud": False},
+            audience=settings.audience,
+            options={"require": REQUIRED_CLAIMS, "verify_aud": True},
         )
     except PyJWTError as exc:
         raise TokenVerificationError("Invalid access token") from exc

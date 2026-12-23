@@ -16,7 +16,7 @@ Keycloak connects to PostgreSQL over the internal Compose network. Database data
 
 ## Scope
 
-This repository includes Keycloak infrastructure, an application realm baseline, a branded login theme, a React + Vite frontend under `frontend/`, and a FastAPI protected API under `backend/`. The backend validates Keycloak access tokens and enforces realm roles. Agent identities and delegated access are later milestones.
+This repository includes Keycloak infrastructure, an application realm baseline, a branded login theme, a React + Vite frontend under `frontend/`, and a FastAPI protected API under `backend/`. The backend validates Keycloak access tokens, requires the API audience, and enforces realm roles. Agent identities and delegated access are later milestones.
 
 ## Security
 
@@ -54,18 +54,18 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:5173/ and sign in using an application-realm user. Use the existing `agent-gateway-ui` client with Standard Flow and PKCE S256. Public client configuration contains no secret. Frontend production build passed during implementation; end-to-end login against the developer's local Keycloak remains pending.
+Open http://localhost:5173/ and sign in using an application-realm user. Use the existing `agent-gateway-ui` client with Standard Flow and PKCE S256. Public client configuration contains no secret. Frontend production build passed during implementation; the developer reported successful login and backend role checks before audience enforcement. Repeat those checks after configuring the audience.
 
 ## Protected backend API (FastAPI)
 
-See [backend setup](backend/README.md). With Keycloak running, start the backend from the repository root in Windows CMD:
+See [backend setup](backend/README.md) and complete [API audience configuration](docs/api-audience.md) in Keycloak first. With Keycloak running, start the backend from the repository root in Windows CMD:
 
 ```cmd
 docker compose up -d --build
 scripts\verify-backend.cmd
 ```
 
-The service listens only on `127.0.0.1:8000`. It verifies access tokens with the realm's JWKS and issuer, checks `azp` and token type, and enforces realm roles on protected endpoints:
+The service listens only on `127.0.0.1:8000`. It verifies access tokens with the realm's JWKS and issuer, checks `aud` (`agent-gateway-api`), `azp` (`agent-gateway-ui`) and token type, and enforces realm roles on protected endpoints:
 
 - `GET /health` — public health check.
 - `GET /api/me` — requires a valid access token.

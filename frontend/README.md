@@ -33,7 +33,7 @@ Select realm `agent-auth-platform` and client `agent-gateway-ui`:
 | Valid post logout redirect URIs | http://localhost:5173/ |
 | Web origins | http://localhost:5173 |
 
-The earlier development wildcard `http://localhost:5173/*` also covers this app; it can now be narrowed to the exact root callback above. Other grants remain disabled for this public client. No client secret belongs in a VITE variable: all VITE variables are public browser configuration.
+The earlier development wildcard `http://localhost:5173/*` also covers this app; it can now be narrowed to the exact root callback above. Other grants remain disabled for this public client. Assign `agent-gateway-api-scope` as a Default client scope following the [audience setup guide](../docs/api-audience.md), then log out and sign in again. The existing frontend sends the access token as before; tokens missing the API audience now receive `401`. No client secret belongs in a VITE variable: all VITE variables are public browser configuration.
 
 Click Continue with project identity, authenticate with an application-realm user, then confirm username and roles. `platform-admin` belongs to master and should not be used for application login. A valid existing SSO session may sign you in automatically. Reload should restore your session through Keycloak. Logout should return to the anonymous screen.
 

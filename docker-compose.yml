@@ -18,6 +18,7 @@ services:
       KEYCLOAK_ISSUER: http://localhost:8080/realms/agent-auth-platform
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/certs
       KEYCLOAK_CLIENT_ID: agent-gateway-ui
+      KEYCLOAK_AUDIENCE: agent-gateway-api
       CORS_ORIGINS: http://localhost:5173
     ports:
       - '127.0.0.1:8000:8000'

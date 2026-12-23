@@ -42,6 +42,12 @@ Permanent administrator login was verified from the supplied screenshot. The dev
 | CORS preflight from `http://localhost:5173` | Passed (`200`, origin allowed) | `OPTIONS /api/me` |
 | Frontend production build | Passed | `npm run build` |
 | Existing infrastructure verification | Passed (6/6) | `scripts\verify.cmd` |
-| Live browser login and `200`/`403` checks | Pending developer execution | Sign in at http://localhost:5173/ and call both endpoints |
+| Live browser login and `200`/`403` checks | Passed (developer-reported, before audience enforcement) | Sign in at http://localhost:5173/ and call both endpoints |
 
-Unit tests use an in-memory RSA key and do not require Keycloak. Browser login, valid-token `/api/me`, and manager vs employee role behavior (`200` vs `403`) still need to be confirmed by the developer in the running app. Raw tokens were not printed or stored during verification.
+Unit tests use an in-memory RSA key and do not require Keycloak. The developer reports completing browser login, valid-token `/api/me`, and manager vs employee role behavior (`200` vs `403`) before the audience change. Raw tokens were not printed or stored during verification.
+
+## Stage 5 — API audience
+
+- Developer reports completing the Keycloak audience preview verification and the previous live frontend/backend role checks.
+- Backend audience enforcement and updated automated cases are implemented. Their execution and live integration after the audience change are pending.
+- See [stage 5 acceptance checks](api-audience.md) for expected results. The existing smoke script does not prove wrong-audience rejection; the signed-token tests cover that case.
