@@ -2,19 +2,21 @@
 
 React + Vite application connected to the existing Keycloak realm. Login uses Authorization Code Flow with PKCE S256. The authenticated screen shows profile information and realm roles. Logout returns to the app. The adapter keeps tokens in memory; the UI does not print tokens or write them to persistent storage.
 
+When signed in, the app can call the FastAPI backend: **Call /api/me** sends the access token as an `Authorization: Bearer` header, and **Call /api/manager/summary** demonstrates backend role enforcement. The frontend never decides access to protected data; it only displays the backend response.
+
 ## Windows CMD setup
 
-Use Node.js 22.12+ (or a compatible current Node LTS). Start Keycloak from the repository root:
+Use Node.js 22.12+ (or a compatible current Node LTS). Start Keycloak and the backend from the repository root:
 
 ```cmd
-docker compose up -d
+docker compose up -d --build
 cd frontend
 copy .env.example .env
 npm ci
 npm run dev
 ```
 
-Do not overwrite an existing frontend `.env`. Open http://localhost:5173/ using localhost consistently, not 127.0.0.1. Vite exits if port 5173 is occupied so it cannot silently choose a different callback port.
+Do not overwrite an existing frontend `.env`. Existing `.env` files without `VITE_API_BASE_URL` default to `http://localhost:8000`. Open http://localhost:5173/ using localhost consistently, not 127.0.0.1. Vite exits if port 5173 is occupied so it cannot silently choose a different callback port.
 
 ## Keycloak configuration
 
@@ -44,9 +46,9 @@ npm run build
 npm run preview
 ```
 
-The session iframe is disabled for local development; remote logout is detected on a later failed refresh rather than instantly. Token refresh runs periodically and on expiry. Role display is informational: future backend APIs must independently validate audience, issuer, signature, expiry, permissions and ownership. This milestone implements browser identity only; API calls and agent execution are future work. Frontend code cannot authorize access to protected backend data by itself.
+The session iframe is disabled for local development; remote logout is detected on a later failed refresh rather than instantly. Token refresh runs periodically and on expiry. Role display in React is informational; protected APIs independently validate tokens and enforce roles on the backend. Agent execution is future work.
 
-## Acceptance checks (local execution pending)
+## Acceptance checks
 
 - App loads on port 5173 and redirects to the intended realm for login.
 - Valid application user returns to the app with profile and roles.
@@ -54,5 +56,7 @@ The session iframe is disabled for local development; remote logout is detected 
 - Reload restores an active session; logout returns to the app.
 - An ended session clears profile information after refresh failure.
 - No tokens appear in the UI or localStorage.
+- With the backend running, `Call /api/me` returns the user's identity with `200`.
+- `Call /api/manager/summary` returns `200` for a manager and `403` for an employee-only user.
 
 Reference: https://www.keycloak.org/securing-apps/javascript-adapter

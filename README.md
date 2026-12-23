@@ -16,7 +16,7 @@ Keycloak connects to PostgreSQL over the internal Compose network. Database data
 
 ## Scope
 
-This repository includes Keycloak infrastructure, an application realm baseline, a branded login theme and a React + Vite frontend under `frontend/`. Backend authorization, agent identities and delegated access are later milestones.
+This repository includes Keycloak infrastructure, an application realm baseline, a branded login theme, a React + Vite frontend under `frontend/`, and a FastAPI protected API under `backend/`. The backend validates Keycloak access tokens and enforces realm roles. Agent identities and delegated access are later milestones.
 
 ## Security
 
@@ -26,17 +26,6 @@ Development mode is not production-ready. Never commit `.env`, credentials, toke
 
 - https://www.keycloak.org/getting-started/getting-started-docker
 - https://www.keycloak.org/server/configuration-production
-
-## Architecture
-
-```mermaid
-flowchart TD
-    A[Administrator browser] -->|Local port 8080| K[Keycloak]
-    subgraph Docker Compose
-        K -->|JDBC| P[(PostgreSQL 16)]
-        P --> V[(postgres_data volume)]
-    end
-```
 
 ## Automated verification (Windows CMD or PowerShell)
 
@@ -66,3 +55,40 @@ npm run dev
 ```
 
 Open http://localhost:5173/ and sign in using an application-realm user. Use the existing `agent-gateway-ui` client with Standard Flow and PKCE S256. Public client configuration contains no secret. Frontend production build passed during implementation; end-to-end login against the developer's local Keycloak remains pending.
+
+## Protected backend API (FastAPI)
+
+See [backend setup](backend/README.md). With Keycloak running, start the backend from the repository root in Windows CMD:
+
+```cmd
+docker compose up -d --build
+scripts\verify-backend.cmd
+```
+
+The service listens only on `127.0.0.1:8000`. It verifies access tokens with the realm's JWKS and issuer, checks `azp` and token type, and enforces realm roles on protected endpoints:
+
+- `GET /health` — public health check.
+- `GET /api/me` — requires a valid access token.
+- `GET /api/manager/summary` — requires the `manager` or `app-admin` realm role.
+
+In the React app, use **Call /api/me** and **Call /api/manager/summary** after signing in. The frontend sends the access token as a Bearer header; the backend returns `401` for missing/invalid tokens and `403` for insufficient roles. Optional local Python run and test instructions are in `backend/README.md`.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    Browser[Local browser] -->|OIDC login and admin console| KC[Keycloak]
+    Browser -->|Bearer access token| API[FastAPI backend]
+    API -->|JWKS public keys| KC
+    subgraph Docker Compose
+        KC -->|JDBC| P[(PostgreSQL 16)]
+        P --> V[(postgres_data volume)]
+    end
+```
+
+## Verification scripts
+
+| Command (repository root) | Purpose |
+| --- | --- |
+| `scripts\verify.cmd` | Infrastructure: Docker, Compose, PostgreSQL, Keycloak, OIDC metadata, volume |
+| `scripts\verify-backend.cmd` | Backend: `/health` reachable and unauthenticated `/api/me` returns `401` |

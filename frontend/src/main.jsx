@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { config, initializeAuth, keycloak, redirectUri } from './auth';
 import './style.css';
+import './api.css';
 
 function App() {
   const [status, setStatus] = useState('loading');
@@ -9,6 +10,9 @@ function App() {
   const [claims, setClaims] = useState(null);
   const [roles, setRoles] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [apiBusy, setApiBusy] = useState('');
+  const [apiResult, setApiResult] = useState(null);
+  const [apiError, setApiError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -54,6 +58,28 @@ function App() {
     }
   }
 
+  async function callApi(path, label) {
+    setApiBusy(label);
+    setApiError('');
+    setApiResult(null);
+    try {
+      await keycloak.updateToken(30);
+      const response = await fetch(`${config.apiBaseUrl}${path}`, {
+        headers: { Authorization: `Bearer ${keycloak.token}` },
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setApiError(`${label} failed (${response.status}): ${data.detail || 'Request failed'}`);
+      } else {
+        setApiResult(data);
+      }
+    } catch {
+      setApiError(`${label} failed. Check that the backend is running at ${config.apiBaseUrl}.`);
+    } finally {
+      setApiBusy('');
+    }
+  }
+
   return <main className="shell">
     <aside className="brand">
       <div><p className="eyebrow">CHAINPILOT AI</p><h1>One identity.<br/>Connected experiences.</h1><p>Secure access for your applications and future AI agents.</p></div>
@@ -71,6 +97,14 @@ function App() {
           <dl><dt>Username</dt><dd>{claims?.preferred_username || '—'}</dd><dt>Name</dt><dd>{claims?.name || '—'}</dd><dt>Email</dt><dd>{claims?.email || 'Not provided'}</dd><dt>Realm</dt><dd>{config.realm}</dd></dl>
           <h3>Realm roles</h3><div className="roles">{roles.length ? roles.map(role => <span key={role}>{role}</span>) : <p>No realm roles in access token.</p>}</div>
           <p className="muted small">Displayed roles are information only. Backend APIs must validate tokens and enforce permissions.</p>
+          <h3>Protected API</h3>
+          <p className="muted small">Sends your access token as a Bearer header. FastAPI validates it with Keycloak and enforces roles.</p>
+          <div className="actions">
+            <button className="secondary" disabled={!!apiBusy} onClick={() => callApi('/api/me', 'Profile API')}>{apiBusy === 'Profile API' ? 'Calling…' : 'Call /api/me'}</button>
+            <button className="secondary" disabled={!!apiBusy} onClick={() => callApi('/api/manager/summary', 'Manager API')}>{apiBusy === 'Manager API' ? 'Calling…' : 'Call /api/manager/summary'}</button>
+          </div>
+          {apiError && <p role="alert" className="error">{apiError}</p>}
+          {apiResult && <pre className="api-result">{JSON.stringify(apiResult, null, 2)}</pre>}
           <button disabled={busy} onClick={() => action('logout')}>Logout</button>
         </> : <button disabled={busy || status !== 'anonymous'} onClick={() => action('login')}>{status === 'loading' ? 'Checking session…' : 'Continue with project identity'}</button>}
         {status === 'error' && <button className="secondary" onClick={() => window.location.reload()}>Retry connection</button>}

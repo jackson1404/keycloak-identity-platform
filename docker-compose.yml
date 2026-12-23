@@ -12,6 +12,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+  backend:
+    build: ./backend
+    environment:
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/agent-auth-platform
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/certs
+      KEYCLOAK_CLIENT_ID: agent-gateway-ui
+      CORS_ORIGINS: http://localhost:5173
+    ports:
+      - '127.0.0.1:8000:8000'
+    depends_on:
+      - keycloak
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     command: start-dev

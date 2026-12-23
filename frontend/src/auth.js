@@ -4,6 +4,7 @@ export const config = {
   url: import.meta.env.VITE_KEYCLOAK_URL || 'http://localhost:8080',
   realm: import.meta.env.VITE_KEYCLOAK_REALM || 'agent-auth-platform',
   clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID || 'agent-gateway-ui',
+  apiBaseUrl: (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, ''),
 };
 export const keycloak = new Keycloak(config);
 export const redirectUri = `${window.location.origin}/`;

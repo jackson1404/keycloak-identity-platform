@@ -29,3 +29,19 @@ Run `scripts\verify.cmd` in CMD (or `powershell -NoProfile -File .\scripts\verif
 | PostgreSQL named volume mount | Passed |
 
 Permanent administrator login was verified from the supplied screenshot. The developer subsequently reported successful persistence and verification rerun. The developer also confirmed temporary administrator removal. Absence after recreation was not separately reported.
+
+## Protected backend verification (2026-12-23)
+
+| Check | Result | Evidence |
+|---|---|---|
+| Backend token verification tests | Passed (11 passed) | `python -m pytest -q` in `backend` |
+| Backend container running and healthy | Passed | `docker compose ps` |
+| `/health` reachable | Passed | `scripts\verify-backend.cmd` |
+| Unauthenticated `/api/me` returns `401` | Passed | `scripts\verify-backend.cmd` |
+| Backend fetches JWKS from Keycloak over Compose network | Passed (1 key loaded) | `docker compose exec backend` check |
+| CORS preflight from `http://localhost:5173` | Passed (`200`, origin allowed) | `OPTIONS /api/me` |
+| Frontend production build | Passed | `npm run build` |
+| Existing infrastructure verification | Passed (6/6) | `scripts\verify.cmd` |
+| Live browser login and `200`/`403` checks | Pending developer execution | Sign in at http://localhost:5173/ and call both endpoints |
+
+Unit tests use an in-memory RSA key and do not require Keycloak. Browser login, valid-token `/api/me`, and manager vs employee role behavior (`200` vs `403`) still need to be confirmed by the developer in the running app. Raw tokens were not printed or stored during verification.
