@@ -1,20 +1,22 @@
 # Protected backend API (FastAPI)
 
-Small FastAPI service that validates Keycloak access tokens and enforces realm roles. It is a local demonstration; it does not trade, move funds, or call agent runtimes.
+Small FastAPI service that validates Keycloak access tokens and enforces realm roles. It separates human-user endpoints from the machine agent endpoint. It is a local demonstration; it does not trade, move funds, or call agent runtimes.
 
 ## What it does
 
 - Fetches signing keys from Keycloak's JWKS endpoint and verifies the access token signature (RS256).
-- Verifies issuer, expiration, audience (`aud` contains `agent-gateway-api`), token type (`Bearer`), authorized party (`azp` = `agent-gateway-ui`), and required claims.
+- Verifies issuer, expiration, audience (`aud` contains `agent-gateway-api`), token type (`Bearer`), authorized party (`azp`), and required claims.
+- Human endpoints require `azp` = `agent-gateway-ui`; agent endpoints require `azp` = `assistant-agent`.
 - Reads realm roles from `realm_access.roles` in the validated access token.
-- Returns `401` when the token is missing or invalid and `403` when a valid user lacks the required role.
+- Returns `401` when the token is missing/invalid or from the wrong caller class and `403` when an authenticated caller lacks the required role.
 - Never logs or returns raw tokens.
 
 | Method | Path | Access |
 | --- | --- | --- |
 | `GET` | `/health` | Public health check |
-| `GET` | `/api/me` | Valid access token from the configured realm, issued to the frontend client and intended for this API |
-| `GET` | `/api/manager/summary` | Valid token with `manager` or `app-admin` realm role |
+| `GET` | `/api/me` | Valid user access token from the configured realm, issued to `agent-gateway-ui` and intended for this API |
+| `GET` | `/api/manager/summary` | Valid user token with `manager` or `app-admin` realm role |
+| `GET` | `/api/agent/identity` | Valid machine token issued to confidential client `assistant-agent` with realm role `ai-agent`; returns agent identity only (`delegated_user: null`) |
 
 ## Configuration
 
@@ -24,15 +26,17 @@ No secrets are required. The service does not need a client secret because it on
 | --- | --- | --- |
 | `KEYCLOAK_ISSUER` | `http://localhost:8080/realms/agent-auth-platform` | Expected `iss` claim and reachable realm base URL on the host |
 | `KEYCLOAK_JWKS_URL` | `$KEYCLOAK_ISSUER/protocol/openid-connect/certs` | Keycloak JWKS endpoint; overridden in Compose to use the internal service name |
-| `KEYCLOAK_CLIENT_ID` | `agent-gateway-ui` | Expected `azp` claim (the frontend client) |
+| `KEYCLOAK_CLIENT_ID` | `agent-gateway-ui` | Expected `azp` claim on human endpoints |
 | `KEYCLOAK_AUDIENCE` | `agent-gateway-api` | Required API recipient in the `aud` claim (string or list) |
+| `KEYCLOAK_AGENT_CLIENT_ID` | `assistant-agent` | Expected `azp` claim on agent endpoints |
+| `KEYCLOAK_AGENT_ROLE` | `ai-agent` | Required realm role on agent endpoints |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated browser origins allowed to call the API |
 
 In Docker Compose the issuer stays `http://localhost:8080/...` because that is the `iss` value inside tokens, while JWKS fetching uses `http://keycloak:8080/...` over the internal Compose network.
 
 ## Required Keycloak configuration
 
-Before running the updated backend, create the API client and audience mapper, and assign the scope to the frontend as described in [API audience setup](../docs/api-audience.md). The existing realm import is a roles/groups baseline; it does not create these clients. Log out and sign in again after mapping changes to obtain a fresh access token.
+Before running the updated backend, create the API client and audience mapper, and assign the scope to the frontend as described in [API audience setup](../docs/api-audience.md). For Stage 6, create the confidential `assistant-agent` client as described in [agent identity](../docs/agent-identity.md). The existing realm import is a roles/groups baseline; it does not create these clients. Log out and sign in again after mapping changes to obtain a fresh access token.
 
 ## Run with Docker Compose (recommended)
 
@@ -67,7 +71,7 @@ cd backend
 .venv\Scripts\python -m pytest -q
 ```
 
-Tests generate an in-memory RSA key, sign test tokens, and check signature, issuer, expiry, token type, `azp`, matching/wrong/missing `aud`, missing/invalid tokens, and role enforcement (`401` vs `403`). They do not need a running Keycloak.
+Tests generate an in-memory RSA key, sign test tokens, and check signature, issuer, expiry, token type, `azp`, matching/wrong/missing `aud`, missing/invalid tokens, and role enforcement (`401` vs `403`). Stage 6 tests also verify the `assistant-agent` caller class, the `ai-agent` permission, and that human and machine tokens cannot cross endpoints. They do not need a running Keycloak.
 
 ## Simple verification flow
 
@@ -83,4 +87,5 @@ Tests generate an in-memory RSA key, sign test tokens, and check signature, issu
 - Tokens are validated on every request; there is no token introspection or proof-of-possession yet.
 - Roles come from the realm access token. If `roles` is empty, check group membership and the `realm_access.roles` mapper in the frontend client.
 - This is a development demo over HTTP. Production needs HTTPS, a non-localhost issuer, exact redirect URIs, secret management, rate limiting, and audit logging.
-- Future work can add finer-grained permissions, machine identities, delegated authorization, and integration with ChainPilot business endpoints.
+- Machine identity is implemented as the `assistant-agent` Client Credentials caller (Stage 6). It proves agent identity only and carries no user context (`delegated_user: null`); do not use it for user-authorized business actions.
+- Future work adds delegated user authorization, protected MCP tools, ID-JAG, finer-grained permissions and integration with ChainPilot business endpoints.

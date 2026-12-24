@@ -12,6 +12,8 @@ from app.main import app
 
 ISSUER = "http://localhost:8080/realms/agent-auth-platform"
 CLIENT_ID = "agent-gateway-ui"
+AGENT_CLIENT_ID = "assistant-agent"
+AGENT_ROLE = "ai-agent"
 AUDIENCE = "agent-gateway-api"
 PRIVATE_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PUBLIC_KEY = PRIVATE_KEY.public_key()
@@ -39,6 +41,24 @@ def make_token(*, omit=(), **overrides):
         "iat": now,
         "exp": now + 300,
         "realm_access": {"roles": ["employee"]},
+    }
+    claims.update(overrides)
+    for claim in omit:
+        claims.pop(claim, None)
+    return jwt.encode(claims, PRIVATE_KEY, algorithm="RS256")
+
+
+def make_agent_token(*, roles=(AGENT_ROLE,), omit=(), **overrides):
+    now = int(time.time())
+    claims = {
+        "iss": ISSUER,
+        "sub": "service-account-agent-1",
+        "azp": AGENT_CLIENT_ID,
+        "aud": [AUDIENCE],
+        "typ": "Bearer",
+        "iat": now,
+        "exp": now + 300,
+        "realm_access": {"roles": list(roles)},
     }
     claims.update(overrides)
     for claim in omit:
@@ -152,3 +172,67 @@ def test_api_rejects_invalid_audience_before_role_check(client, path, token_case
     response = client.get(path, headers=auth_header(token))
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_agent_identity_requires_token(client):
+    response = client.get("/api/agent/identity")
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_agent_identity_allows_authorized_agent(client):
+    token = make_agent_token()
+    response = client.get("/api/agent/identity", headers=auth_header(token))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["message"] == "Agent machine identity verified"
+    assert body["actor_type"] == "agent"
+    assert body["client_id"] == AGENT_CLIENT_ID
+    assert body["subject"] == "service-account-agent-1"
+    assert body["roles"] == [AGENT_ROLE]
+    assert body["delegated_user"] is None
+    assert token not in response.text
+
+
+@pytest.mark.parametrize("roles", [(), ("manager",), ("employee", "manager")])
+def test_agent_identity_denies_agent_without_service_permission(client, roles):
+    token = make_agent_token(roles=roles)
+    response = client.get("/api/agent/identity", headers=auth_header(token))
+    assert response.status_code == 403
+
+
+def test_agent_identity_rejects_human_token_with_manager_role(client):
+    token = make_token(realm_access={"roles": ["employee", "manager", "app-admin"]})
+    response = client.get("/api/agent/identity", headers=auth_header(token))
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_agent_identity_rejects_invalid_agent_tokens(client):
+    tokens = {
+        "wrong_audience": make_agent_token(aud="another-api"),
+        "missing_audience": make_agent_token(omit=("aud",)),
+        "human_azp": make_agent_token(azp=CLIENT_ID),
+        "expired": make_agent_token(exp=int(time.time()) - 10),
+        "wrong_issuer": make_agent_token(iss="http://localhost:8080/realms/other"),
+        "wrong_type": make_agent_token(typ="ID"),
+    }
+    for case, token in tokens.items():
+        response = client.get("/api/agent/identity", headers=auth_header(token))
+        assert response.status_code == 401, case
+        assert response.headers["www-authenticate"] == "Bearer"
+
+
+@pytest.mark.parametrize("path", ["/api/me", "/api/manager/summary"])
+def test_human_endpoints_reject_agent_token(client, path):
+    token = make_agent_token(roles=(AGENT_ROLE, "employee", "manager", "app-admin"))
+    response = client.get(path, headers=auth_header(token))
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_verify_agent_token_with_expected_client():
+    claims = verify_access_token(
+        make_agent_token(), SETTINGS, expected_client_id=AGENT_CLIENT_ID
+    )
+    assert claims["azp"] == AGENT_CLIENT_ID

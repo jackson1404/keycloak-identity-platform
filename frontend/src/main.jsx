@@ -102,6 +102,7 @@ function App() {
           <div className="actions">
             <button className="secondary" disabled={!!apiBusy} onClick={() => callApi('/api/me', 'Profile API')}>{apiBusy === 'Profile API' ? 'Calling…' : 'Call /api/me'}</button>
             <button className="secondary" disabled={!!apiBusy} onClick={() => callApi('/api/manager/summary', 'Manager API')}>{apiBusy === 'Manager API' ? 'Calling…' : 'Call /api/manager/summary'}</button>
+            <button className="secondary" disabled={!!apiBusy} onClick={() => callApi('/api/agent/identity', 'Agent probe')}>{apiBusy === 'Agent probe' ? 'Calling…' : 'Probe /api/agent/identity'}</button>
           </div>
           {apiError && <p role="alert" className="error">{apiError}</p>}
           {apiResult && <pre className="api-result">{JSON.stringify(apiResult, null, 2)}</pre>}

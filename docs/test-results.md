@@ -49,5 +49,21 @@ Unit tests use an in-memory RSA key and do not require Keycloak. The developer r
 ## Stage 5 — API audience
 
 - Developer reports completing the Keycloak audience preview verification and the previous live frontend/backend role checks.
-- Backend audience enforcement and updated automated cases are implemented. Their execution and live integration after the audience change are pending.
-- See [stage 5 acceptance checks](api-audience.md) for expected results. The existing smoke script does not prove wrong-audience rejection; the signed-token tests cover that case.
+- Automated backend tests passed again on 2026-12-24: **32 passed** (includes the Stage 5 audience cases below and Stage 6 agent cases).
+- Live integration after the audience change and the live temporary wrong/missing-audience toggle remain pending until the developer runs them. Do not mark them passed without observed evidence.
+
+## Stage 6 — AI agent machine identity (2026-12-24)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Backend automated tests (user + agent callers) | Passed (32 passed) | `backend\.venv\Scripts\python.exe -m pytest -q` |
+| Agent service automated tests (token cache, reacquire, retry, config) | Passed (8 passed) | `backend\.venv\Scripts\python.exe -m pytest -q` in `agent` |
+| Frontend production build | Passed | `npm.cmd run build` in `frontend` |
+| Compose configuration, base and `agent` profile | Valid | `docker compose config --quiet` and `--profile agent config --quiet` |
+| Unauthenticated `/api/agent/identity` returns `401` | Pending live run | `scripts\verify-agent.cmd` |
+| Machine token accepted on `/api/agent/identity` (`delegated_user: null`) | Pending live run | `scripts\verify-agent.cmd` |
+| Machine token rejected on `/api/me` with `401` | Pending live run | `scripts\verify-agent.cmd` |
+| Human user token rejected on `/api/agent/identity` with `401` | Pending live run | Frontend **Probe /api/agent/identity** |
+| Agent token without `ai-agent` role returns `403`; wrong/missing audience returns `401` | Covered by automated tests | `backend/tests/test_auth.py` |
+
+Automated tests use locally signed tokens and a mocked HTTP transport; they do not require Docker or Keycloak. Live checks require the Keycloak configuration in [agent identity](agent-identity.md) and the real `assistant-agent` client secret in local `.env`. No secrets or raw tokens are recorded here.

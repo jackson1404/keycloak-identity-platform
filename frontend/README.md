@@ -2,7 +2,7 @@
 
 React + Vite application connected to the existing Keycloak realm. Login uses Authorization Code Flow with PKCE S256. The authenticated screen shows profile information and realm roles. Logout returns to the app. The adapter keeps tokens in memory; the UI does not print tokens or write them to persistent storage.
 
-When signed in, the app can call the FastAPI backend: **Call /api/me** sends the access token as an `Authorization: Bearer` header, and **Call /api/manager/summary** demonstrates backend role enforcement. The frontend never decides access to protected data; it only displays the backend response.
+When signed in, the app can call the FastAPI backend: **Call /api/me** sends the access token as an `Authorization: Bearer` header, **Call /api/manager/summary** demonstrates backend role enforcement, and **Probe /api/agent/identity** demonstrates that a human user token is rejected by the machine-agent endpoint with `401`. The frontend never decides access to protected data; it only displays the backend response.
 
 ## Windows CMD setup
 
@@ -58,5 +58,6 @@ The session iframe is disabled for local development; remote logout is detected 
 - No tokens appear in the UI or localStorage.
 - With the backend running, `Call /api/me` returns the user's identity with `200`.
 - `Call /api/manager/summary` returns `200` for a manager and `403` for an employee-only user.
+- `Probe /api/agent/identity` returns `401` for a signed-in human user because the agent endpoint requires the `assistant-agent` machine caller class.
 
 Reference: https://www.keycloak.org/securing-apps/javascript-adapter

@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased — API audience enforcement
+## Unreleased
+
+### AI agent machine identity (Stage 6)
+
+- Add confidential agent service under `agent/` using OAuth 2.0 Client Credentials with in-memory token caching and reacquisition; no refresh token is assumed. Retries once with a fresh token after `401`.
+- Add `GET /api/agent/identity` requiring `azp=assistant-agent`, audience `agent-gateway-api`, and least-privilege realm role `ai-agent`; returns agent identity with `delegated_user: null`.
+- Keep human endpoints restricted to `azp=agent-gateway-ui`; parameterize expected `azp` per caller class in token verification.
+- Extend backend tests with machine-token acceptance, missing role (`403`), wrong/missing audience, expired/wrong-type tokens, human-token denial on agent endpoint, and agent-token denial on human endpoints.
+- Add Stage 6 Keycloak setup guide, optional `agent` Compose profile, `AGENT_CLIENT_SECRET` local `.env` placeholder, `scripts\verify-agent.cmd`, and frontend human-token probe button.
+- Automated tests passed locally (backend 32 passed; agent 8 passed); live agent verification pending after Keycloak client setup.
+
+### API audience enforcement (Stage 5)
 
 - Require `agent-gateway-api` as the access token audience, retaining issuer, signature, expiry, token type, `azp`, and role checks.
 - Add `KEYCLOAK_AUDIENCE` to backend settings and Compose.

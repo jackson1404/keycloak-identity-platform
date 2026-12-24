@@ -34,7 +34,9 @@ def _signing_key(token: str, jwks_url: str) -> Any:
         raise TokenVerificationError("Malformed token header") from exc
 
 
-def verify_access_token(token: str, settings: Settings) -> dict[str, Any]:
+def verify_access_token(
+    token: str, settings: Settings, *, expected_client_id: str | None = None
+) -> dict[str, Any]:
     key = _signing_key(token, settings.jwks_url)
     try:
         claims = jwt.decode(
@@ -50,9 +52,17 @@ def verify_access_token(token: str, settings: Settings) -> dict[str, Any]:
 
     if claims.get("typ") != "Bearer":
         raise TokenVerificationError("Not an access token")
-    if claims.get("azp") != settings.client_id:
+    if claims.get("azp") != (expected_client_id or settings.client_id):
         raise TokenVerificationError("Unexpected authorized party")
     return claims
+
+
+def _realm_roles(claims: dict[str, Any]) -> tuple[str, ...]:
+    realm_access = claims.get("realm_access")
+    raw_roles = (
+        realm_access.get("roles", []) if isinstance(realm_access, dict) else []
+    )
+    return tuple(sorted({role for role in raw_roles if isinstance(role, str)}))
 
 
 @dataclass(frozen=True)
@@ -65,20 +75,13 @@ class CurrentUser:
 
     @classmethod
     def from_claims(cls, claims: dict[str, Any]) -> "CurrentUser":
-        realm_access = claims.get("realm_access")
-        raw_roles = (
-            realm_access.get("roles", []) if isinstance(realm_access, dict) else []
-        )
-        roles = tuple(
-            sorted({role for role in raw_roles if isinstance(role, str)})
-        )
         sub = str(claims["sub"])
         return cls(
             sub=sub,
             username=str(claims.get("preferred_username") or sub),
             name=claims.get("name") if isinstance(claims.get("name"), str) else None,
             email=claims.get("email") if isinstance(claims.get("email"), str) else None,
-            roles=roles,
+            roles=_realm_roles(claims),
         )
 
     def to_response(self) -> dict[str, Any]:
@@ -122,3 +125,47 @@ def require_roles(*allowed_roles: str):
         return user
 
     return dependency
+
+
+@dataclass(frozen=True)
+class AgentPrincipal:
+    client_id: str
+    subject: str
+    roles: tuple[str, ...]
+
+    @classmethod
+    def from_claims(cls, claims: dict[str, Any]) -> "AgentPrincipal":
+        return cls(
+            client_id=str(claims["azp"]),
+            subject=str(claims["sub"]),
+            roles=_realm_roles(claims),
+        )
+
+
+def get_current_agent(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    settings: Settings = Depends(get_settings),
+) -> AgentPrincipal:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise _unauthorized()
+    try:
+        claims = verify_access_token(
+            credentials.credentials,
+            settings,
+            expected_client_id=settings.agent_client_id,
+        )
+    except TokenVerificationError:
+        raise _unauthorized() from None
+    return AgentPrincipal.from_claims(claims)
+
+
+def require_agent_role(
+    agent: AgentPrincipal = Depends(get_current_agent),
+    settings: Settings = Depends(get_settings),
+) -> AgentPrincipal:
+    if settings.agent_role not in agent.roles:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Agent does not have the required service permission",
+        )
+    return agent

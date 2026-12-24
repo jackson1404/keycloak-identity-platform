@@ -19,6 +19,8 @@ services:
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/certs
       KEYCLOAK_CLIENT_ID: agent-gateway-ui
       KEYCLOAK_AUDIENCE: agent-gateway-api
+      KEYCLOAK_AGENT_CLIENT_ID: assistant-agent
+      KEYCLOAK_AGENT_ROLE: ai-agent
       CORS_ORIGINS: http://localhost:5173
     ports:
       - '127.0.0.1:8000:8000'
@@ -29,6 +31,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  agent:
+    build: ./agent
+    profiles: ["agent"]
+    environment:
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/token
+      AGENT_CLIENT_ID: assistant-agent
+      AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:-}
+      AGENT_API_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     command: start-dev
