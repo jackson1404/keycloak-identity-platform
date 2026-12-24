@@ -67,3 +67,33 @@ Unit tests use an in-memory RSA key and do not require Keycloak. The developer r
 | Agent token without `ai-agent` role returns `403`; wrong/missing audience returns `401` | Covered by automated tests | `backend/tests/test_auth.py` |
 
 Automated tests use locally signed tokens and a mocked HTTP transport; they do not require Docker or Keycloak. Live checks require the Keycloak configuration in [agent identity](agent-identity.md) and the real `assistant-agent` client secret in local `.env`. No secrets or raw tokens are recorded here.
+
+## Stage 7 — User-delegated wallet balance (2026-12-24)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Backend automated tests (human, agent, exchange, task, dispatch, result validation) | Passed (94 passed) | `backend\.venv\Scripts\python.exe -m pytest -q` |
+| Agent service automated tests (dispatcher, token retry, config, wallet probe body) | Passed (33 passed) | `agent\.venv\Scripts\python.exe -m pytest -q` |
+| Wallet resource automated tests (dual-token auth, tasks, ownership, single use, replay, expiry) | Passed (67 passed) | `wallet-resource\.venv\Scripts\python.exe -m pytest -q` |
+| Frontend production build (Agent Playground) | Passed | `npm.cmd run build` in `frontend` |
+| Compose configuration | Valid | `docker compose config --quiet` |
+| Docker images build and services start | Passed | `docker compose up -d --build`; Docker Desktop was restarted, then `docker compose up -d`. All five services running; backend, agent, wallet-resource and PostgreSQL healthy. |
+| `scripts\verify.cmd` infrastructure checks | Passed (6/6) | Keycloak/PostgreSQL/OIDC/volume checks after restart |
+| `scripts\verify-backend.cmd` health/denial checks | Passed (2/2) | Backend `/health` and unauthenticated `/api/me` `401` |
+| `scripts\verify-agent.cmd` live checks | Partial (1/3 passed) | Unauthenticated `/api/agent/identity` returned `401`; machine-token checks failed because Keycloak returned `unauthorized_client`. Local `AGENT_CLIENT_SECRET` does not match the current key for `assistant-agent`. |
+| `scripts\verify-delegation.cmd` health/denial checks | Partial (5/6 passed) | Agent, wallet-resource and backend health passed; unauthenticated `/api/wallets` and `/api/agent/wallet-balance` returned `401`; machine-only wallet probe blocked by the same `assistant-agent` token failure. |
+| Machine token without delegated token rejected by wallet resource (`401`) | Pending live run; blocked | `agent` `probe-wallet` cannot obtain a machine token until `AGENT_CLIENT_SECRET` matches Keycloak. Denial behavior is covered by `wallet-resource/tests`. |
+| Allowed user gets simulated balance with task evidence in Agent Playground | Pending live run; blocked | `.env` lacks real `BACKEND_CLIENT_SECRET` and `AGENT_DISPATCH_API_KEY`, and Keycloak still lacks the `wallet-resource-api-audience` mapping described below. |
+| Unowned-wallet probe returns `403` with no wallet data | Pending live run (covered by automated tests) | Agent Playground **Probe unowned wallet** |
+| User missing role/scope receives `403` before exchange | Pending live run (covered by automated tests) | Sign in with a user lacking `wallet-reader` or `wallet:balance:read` |
+| Missing token exchange secret or dispatch key returns `503` | Covered by automated tests | `backend/tests/test_delegation.py` |
+| Exchange, task, dispatch or wallet failures return sanitized `502` | Covered by automated tests | `backend/tests/test_delegation.py`, agent tests |
+
+Stage 7 expands the Stage 6 suites (earlier counts of backend 32 and agent 8 are superseded). Tests use locally signed tokens and mocked HTTP transports; they do not require Docker or Keycloak.
+
+Live run observations (2026-12-24, no secret values recorded):
+
+- Docker Desktop was started from `D:\Docker\Docker Desktop.exe`; all images built and all five containers are healthy (backend, agent, wallet-resource, Keycloak, PostgreSQL). The first build attempt was interrupted by a Docker engine restart; `docker compose up -d` after the engine recovered succeeded.
+- Read-only Keycloak audit: `agent-gateway-api` has Standard Token Exchange enabled and `wallet:balance:read` Optional; `agent-gateway-ui` has `wallet:balance:read` Default; `wallet-resource-api` client and realm role `wallet-reader` exist; `wallet-reader` is assigned to one user; `assistant-agent` has service accounts enabled and realm role `ai-agent`.
+- Blocking local setup gaps: `.env` has no `BACKEND_CLIENT_SECRET` or `AGENT_DISPATCH_API_KEY` (`BACKEND_CLIENT_ID` also absent but defaults to `agent-gateway-api`); local `AGENT_CLIENT_SECRET` does not match the current Keycloak secret for `assistant-agent`; no `wallet-resource-api-audience` client scope/audience mapping is assigned to `agent-gateway-api` or `assistant-agent` (only `agent-gateway-api` is in `assistant-agent`'s audience). These are reported as gaps only; no secrets were printed and Keycloak configuration was not modified by this verification.
+- Live allowed/denied browser checks remain pending until those gaps are filled. Do not mark pending rows passed without observed evidence, and do not record tokens or secret values here.

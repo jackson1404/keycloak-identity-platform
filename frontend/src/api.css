@@ -1,4 +1,34 @@
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:20px}
 .actions button{margin-top:0;padding:11px 12px;font-size:13px}
 .api-result{margin:14px 0 0;padding:14px;border:1px solid #293446;border-radius:10px;background:#111827;color:#c8dfff;font-size:12px;line-height:1.5;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:460px){.actions{grid-template-columns:1fr}}
+.card{max-width:560px}
+.playground{margin-top:26px;padding-top:22px;border-top:1px solid #2c3646}
+.playground-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.playground-head h3{margin:4px 0 8px}
+.compact{width:auto;margin-top:0;padding:8px 12px;font-size:12px;border-radius:8px;flex:0 0 auto}
+.policy-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.policy{padding:10px;border:1px solid #2d3a4e;border-radius:10px;background:#151c28;min-width:0}
+.policy span,.policy strong,.policy small{display:block}
+.policy span{font-size:10px;color:#8ea2bf;letter-spacing:.08em;text-transform:uppercase}
+.policy strong{font-size:12px;margin:4px 0;overflow-wrap:anywhere}
+.policy small{font-size:11px;color:#b9c6da;line-height:1.4}
+.policy.ok{border-color:#256b4c;background:#12251f}
+.policy.missing{border-color:#7a3944;background:#2a171c}
+.notice{padding:10px 12px;border-radius:9px;background:#322a16;color:#ffe9b8;font-size:12px;line-height:1.5}
+.wallet-list{display:grid;gap:8px;margin:12px 0 0;padding:0;border:0;min-width:0}
+.wallet-option{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid #2d3a4e;border-radius:10px;background:#141b27;cursor:pointer}
+.wallet-option.selected{border-color:#4b8cff;background:#16243d}
+.wallet-option input{accent-color:#4b8cff;width:auto;margin:0}
+.wallet-option > span{display:flex;flex-direction:column;min-width:0;flex:1}
+.wallet-option strong{font-size:13px}
+.wallet-option small{font-size:11px;color:#9fb0c8;overflow-wrap:anywhere}
+.wallet-option .wallet-currency{flex:0 0 auto;font-size:11px;color:#a7cfff;font-weight:650}
+.playground-actions{margin-top:12px}
+.denial{margin-top:14px;padding:12px;border:1px solid #7a3944;border-radius:10px;background:#2a171c;color:#ffd7dd;display:grid;gap:4px;font-size:12px;line-height:1.5}
+.denial small{color:#f0b8c1}
+.balance-card{margin-top:14px;padding:14px;border:1px solid #2b6b52;border-radius:12px;background:#10231d}
+.balance-card h3{margin:4px 0;font-size:18px}
+.chain{grid-template-columns:120px 1fr;gap:8px;font-size:12px;margin:12px 0 0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:560px){.policy-grid{grid-template-columns:1fr}.card{max-width:100%}}
+@media(max-width:460px){.actions{grid-template-columns:1fr}.chain{grid-template-columns:100px 1fr}}

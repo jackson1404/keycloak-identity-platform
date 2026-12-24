@@ -25,14 +25,37 @@ class AgentApiClient:
         self._http = http_client
 
     def get(self, path: str) -> AgentApiResult:
+        return self.request("GET", path)
+
+    def post(
+        self,
+        path: str,
+        *,
+        payload: Any | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> AgentApiResult:
+        return self.request("POST", path, payload=payload, headers=headers)
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: Any | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> AgentApiResult:
         if not path.startswith("/"):
             raise ValueError("Path must start with '/'")
         for attempt in range(2):
             token = self._tokens.get_token(force_refresh=attempt == 1)
+            request_headers = dict(headers or {})
+            request_headers["Authorization"] = f"Bearer {token}"
             try:
-                response = self._http.get(
+                response = self._http.request(
+                    method,
                     f"{self._api_url}{path}",
-                    headers={"Authorization": f"Bearer {token}"},
+                    headers=request_headers,
+                    json=payload if payload is not None else None,
                 )
             except httpx.HTTPError as exc:
                 raise RuntimeError(

@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
@@ -35,7 +35,11 @@ def _signing_key(token: str, jwks_url: str) -> Any:
 
 
 def verify_access_token(
-    token: str, settings: Settings, *, expected_client_id: str | None = None
+    token: str,
+    settings: Settings,
+    *,
+    expected_client_id: str | None = None,
+    expected_audience: str | None = None,
 ) -> dict[str, Any]:
     key = _signing_key(token, settings.jwks_url)
     try:
@@ -44,7 +48,7 @@ def verify_access_token(
             key,
             algorithms=ALGORITHMS,
             issuer=settings.issuer,
-            audience=settings.audience,
+            audience=expected_audience or settings.audience,
             options={"require": REQUIRED_CLAIMS, "verify_aud": True},
         )
     except PyJWTError as exc:
@@ -55,6 +59,13 @@ def verify_access_token(
     if claims.get("azp") != (expected_client_id or settings.client_id):
         raise TokenVerificationError("Unexpected authorized party")
     return claims
+
+
+def parse_scopes(claims: dict[str, Any]) -> frozenset[str]:
+    scope = claims.get("scope")
+    if not isinstance(scope, str):
+        return frozenset()
+    return frozenset(part for part in scope.split() if part)
 
 
 def _realm_roles(claims: dict[str, Any]) -> tuple[str, ...]:
@@ -72,6 +83,7 @@ class CurrentUser:
     name: str | None
     email: str | None
     roles: tuple[str, ...]
+    scopes: tuple[str, ...] = ()
 
     @classmethod
     def from_claims(cls, claims: dict[str, Any]) -> "CurrentUser":
@@ -82,6 +94,7 @@ class CurrentUser:
             name=claims.get("name") if isinstance(claims.get("name"), str) else None,
             email=claims.get("email") if isinstance(claims.get("email"), str) else None,
             roles=_realm_roles(claims),
+            scopes=tuple(sorted(parse_scopes(claims))),
         )
 
     def to_response(self) -> dict[str, Any]:
@@ -91,7 +104,14 @@ class CurrentUser:
             "name": self.name,
             "email": self.email,
             "roles": list(self.roles),
+            "scopes": list(self.scopes),
         }
+
+
+@dataclass(frozen=True)
+class AuthenticatedUser:
+    user: CurrentUser
+    access_token: str = field(repr=False)
 
 
 def _unauthorized() -> HTTPException:
@@ -102,17 +122,26 @@ def _unauthorized() -> HTTPException:
     )
 
 
-def get_current_user(
+def get_authenticated_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: Settings = Depends(get_settings),
-) -> CurrentUser:
+) -> AuthenticatedUser:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorized()
     try:
         claims = verify_access_token(credentials.credentials, settings)
     except TokenVerificationError:
         raise _unauthorized() from None
-    return CurrentUser.from_claims(claims)
+    return AuthenticatedUser(
+        user=CurrentUser.from_claims(claims),
+        access_token=credentials.credentials,
+    )
+
+
+def get_current_user(
+    authenticated: AuthenticatedUser = Depends(get_authenticated_user),
+) -> CurrentUser:
+    return authenticated.user
 
 
 def require_roles(*allowed_roles: str):

@@ -1,10 +1,12 @@
-import pytest
+import json
 
+import pytest
 import httpx
 
 from agent_service.api_client import AgentApiClient
 from agent_service.config import AgentConfig, AgentConfigurationError
 from agent_service.token_provider import TokenAcquisitionError, TokenProvider
+from agent_service.__main__ import main
 
 TOKEN_URL = "http://keycloak.test/token"
 API_URL = "http://api.test"
@@ -210,6 +212,8 @@ def test_config_reads_environment(monkeypatch):
         "KEYCLOAK_TOKEN_URL": TOKEN_URL,
         "AGENT_API_URL": f"{API_URL}/",
         "AGENT_TIMEOUT_SECONDS": "5",
+        "WALLET_RESOURCE_URL": "http://wallet.test/",
+        "AGENT_DISPATCH_API_KEY": "dispatch-key",
     }.items():
         monkeypatch.setenv(name, value)
     config = AgentConfig.from_env()
@@ -218,3 +222,62 @@ def test_config_reads_environment(monkeypatch):
     assert config.token_url == TOKEN_URL
     assert config.api_url == API_URL
     assert config.timeout_seconds == 5.0
+    assert config.wallet_resource_url == "http://wallet.test"
+    assert config.dispatch_api_key == "dispatch-key"
+
+
+def test_config_allows_missing_dispatch_key_but_hides_secrets(monkeypatch):
+    monkeypatch.setenv("AGENT_CLIENT_SECRET", CLIENT_SECRET)
+    monkeypatch.delenv("AGENT_DISPATCH_API_KEY", raising=False)
+    config = AgentConfig.from_env()
+    assert config.dispatch_api_key == ""
+    assert CLIENT_SECRET not in repr(config)
+    assert "dispatch-key" not in repr(
+        AgentConfig(
+            token_url=TOKEN_URL,
+            client_id=CLIENT_ID,
+            client_secret=CLIENT_SECRET,
+            dispatch_api_key="dispatch-key",
+        )
+    )
+
+
+def test_probe_wallet_sends_valid_body_without_delegated_header(
+    monkeypatch, capsys
+):
+    for name, value in {
+        "AGENT_CLIENT_SECRET": CLIENT_SECRET,
+        "KEYCLOAK_TOKEN_URL": TOKEN_URL,
+        "WALLET_RESOURCE_URL": API_URL,
+    }.items():
+        monkeypatch.setenv(name, value)
+
+    wallet_requests = []
+
+    def handler(request):
+        if str(request.url) == TOKEN_URL:
+            return token_response("machine-token")
+        wallet_requests.append(request)
+        return httpx.Response(
+            401, json={"detail": "Delegated user authorization is required"}
+        )
+
+    real_client = httpx.Client
+
+    def client_factory(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr("agent_service.__main__.httpx.Client", client_factory)
+
+    assert main(["probe-wallet", "--expect-status", "401"]) == 0
+    assert len(wallet_requests) == 2
+    for request in wallet_requests:
+        assert str(request.url) == f"{API_URL}/api/wallet/balance"
+        assert json.loads(request.content) == {
+            "task_id": "probe-without-delegated-token",
+            "wallet_id": "wallet-probe-main",
+            "operation": "get_wallet_balance",
+        }
+        assert "x-delegated-authorization" not in request.headers
+    assert "machine-token" not in capsys.readouterr().out

@@ -17,10 +17,20 @@ services:
     environment:
       KEYCLOAK_ISSUER: http://localhost:8080/realms/agent-auth-platform
       KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/certs
+      KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/token
       KEYCLOAK_CLIENT_ID: agent-gateway-ui
       KEYCLOAK_AUDIENCE: agent-gateway-api
       KEYCLOAK_AGENT_CLIENT_ID: assistant-agent
       KEYCLOAK_AGENT_ROLE: ai-agent
+      BACKEND_CLIENT_ID: ${BACKEND_CLIENT_ID:-agent-gateway-api}
+      BACKEND_CLIENT_SECRET: ${BACKEND_CLIENT_SECRET:-}
+      WALLET_AUDIENCE: wallet-resource-api
+      WALLET_SCOPE: wallet:balance:read
+      WALLET_ROLE: wallet-reader
+      AGENT_SERVICE_URL: http://agent:8001
+      WALLET_RESOURCE_URL: http://wallet-resource:8002
+      AGENT_DISPATCH_API_KEY: ${AGENT_DISPATCH_API_KEY:-}
+      DELEGATION_TIMEOUT_SECONDS: 10
       CORS_ORIGINS: http://localhost:5173
     ports:
       - '127.0.0.1:8000:8000'
@@ -33,15 +43,41 @@ services:
       retries: 5
   agent:
     build: ./agent
-    profiles: ["agent"]
     environment:
       KEYCLOAK_TOKEN_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/token
       AGENT_CLIENT_ID: assistant-agent
       AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET:-}
       AGENT_API_URL: http://backend:8000
+      WALLET_RESOURCE_URL: http://wallet-resource:8002
+      AGENT_DISPATCH_API_KEY: ${AGENT_DISPATCH_API_KEY:-}
     depends_on:
       backend:
         condition: service_healthy
+      wallet-resource:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  wallet-resource:
+    build: ./wallet-resource
+    environment:
+      KEYCLOAK_ISSUER: http://localhost:8080/realms/agent-auth-platform
+      KEYCLOAK_JWKS_URL: http://keycloak:8080/realms/agent-auth-platform/protocol/openid-connect/certs
+      KEYCLOAK_AGENT_CLIENT_ID: assistant-agent
+      KEYCLOAK_AGENT_ROLE: ai-agent
+      BACKEND_CLIENT_ID: ${BACKEND_CLIENT_ID:-agent-gateway-api}
+      WALLET_AUDIENCE: wallet-resource-api
+      WALLET_SCOPE: wallet:balance:read
+      WALLET_TASK_TTL_SECONDS: 60
+    depends_on:
+      - keycloak
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     command: start-dev

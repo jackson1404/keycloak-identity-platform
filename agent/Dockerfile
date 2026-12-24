@@ -13,4 +13,6 @@ COPY agent_service ./agent_service
 RUN useradd --create-home --uid 10001 agent
 USER agent
 
-CMD ["python", "-m", "agent_service", "get", "/api/agent/identity"]
+EXPOSE 8001
+
+CMD ["uvicorn", "agent_service.app:app", "--host", "0.0.0.0", "--port", "8001"]

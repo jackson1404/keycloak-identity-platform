@@ -27,6 +27,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=200,
         help="Expected HTTP status code (default: 200)",
     )
+    probe_parser = subparsers.add_parser(
+        "probe-wallet",
+        help="Call the wallet resource with a machine token but no delegated user token",
+    )
+    probe_parser.add_argument(
+        "--expect-status",
+        type=int,
+        default=401,
+        help="Expected HTTP status code (default: 401)",
+    )
     return parser
 
 
@@ -45,10 +55,26 @@ def main(argv: list[str] | None = None) -> int:
             http_client=http_client,
         )
         api = AgentApiClient(
-            api_url=config.api_url, tokens=tokens, http_client=http_client
+            api_url=(
+                config.wallet_resource_url
+                if args.command == "probe-wallet"
+                else config.api_url
+            ),
+            tokens=tokens,
+            http_client=http_client,
         )
         try:
-            result = api.get(args.path)
+            if args.command == "probe-wallet":
+                result = api.post(
+                    "/api/wallet/balance",
+                    payload={
+                        "task_id": "probe-without-delegated-token",
+                        "wallet_id": "wallet-probe-main",
+                        "operation": "get_wallet_balance",
+                    },
+                )
+            else:
+                result = api.get(args.path)
         except TokenAcquisitionError as exc:
             print(f"Authentication error: {exc}", file=sys.stderr)
             return 3

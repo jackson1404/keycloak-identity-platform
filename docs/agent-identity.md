@@ -1,6 +1,6 @@
 # Stage 6 — AI agent machine identity (OAuth 2.0 Client Credentials)
 
-The agent authenticates as **itself** to the existing FastAPI backend using a confidential Keycloak client and the Client Credentials grant. This stage proves independent machine identity only. The machine token contains no human user, no consent, and no delegated authority; user-delegated tasks are Stage 7.
+The agent authenticates as **itself** to the existing FastAPI backend using a confidential Keycloak client and the Client Credentials grant. This stage proves independent machine identity only. The machine token contains no human user, no consent, and no delegated authority. Stage 7 adds user-delegated wallet balance through Standard Token Exchange and a separate single-use task; see [delegated wallet balance](delegated-authorization.md).
 
 ## Architecture
 
@@ -37,7 +37,7 @@ flowchart LR
 | Realm role `ai-agent` | Least-privilege service permission. The service account is not granted `employee`, `manager`, or `app-admin`. |
 | Audience `agent-gateway-api` | The backend remains the resource server; its existing API audience scope is reused. The caller class is separated by `azp`, endpoint, and role. |
 | Short access token | Reduces exposure if a token leaks. Client Credentials issues **no refresh token**; the agent reacquires by repeating the grant. |
-| No user claims | The token identifies the service account only. `delegated_user` is explicitly `null` until Stage 7. |
+| No user claims | The token identifies the service account only. `delegated_user` is explicitly `null`; Stage 7 carries delegated user authority separately as a second token. |
 
 ## Keycloak configuration
 
@@ -69,6 +69,7 @@ Use Admin Console at http://localhost:8080/admin/ in realm **`agent-auth-platfor
 1. Open client `assistant-agent` → **Client scopes**.
 2. **Add client scope** → select `agent-gateway-api-scope` → Add → choose **Default**. This adds `agent-gateway-api` to `aud` through the existing `api-audience` mapper.
 3. Confirm the `roles` scope is assigned as **Default** (it normally comes from realm default client scopes). Without it, `realm_access.roles` may be absent from the machine token.
+4. **Stage 7 extension:** create/reuse the `wallet-resource-api-audience` client scope containing an Audience mapper for `wallet-resource-api` and assign it as **Default** to `assistant-agent` (keeping `agent-gateway-api-scope` Default) so the machine token can call the wallet resource. Full steps are in [delegated wallet balance](delegated-authorization.md#keycloak-configuration).
 
 ### 4. Assign the service-account role
 
@@ -157,7 +158,7 @@ The small service under `agent/` uses OAuth 2.0 Client Credentials against Keycl
 | `AGENT_API_URL` | `http://localhost:8000` | Protected backend base URL; Compose uses `http://backend:8000` |
 | `AGENT_TIMEOUT_SECONDS` | `10` | HTTP timeout |
 
-The `agent` Compose service is behind the optional `agent` profile so the normal infrastructure startup does not require the client secret.
+Stage 7 adds `WALLET_RESOURCE_URL` (Compose `http://wallet-resource:8002`) and optional `AGENT_DISPATCH_API_KEY` for `POST /tasks/execute`. The agent service is a default Compose service built by `docker compose up -d --build`; its health endpoint works without configuration, while identity and task endpoints fail closed when required settings are absent.
 
 ## Run and verify (Windows CMD)
 
@@ -166,9 +167,10 @@ From the repository root:
 ```cmd
 docker compose up -d --build
 scripts\verify-backend.cmd
-docker compose --profile agent build agent
 scripts\verify-agent.cmd
 ```
+
+Note: the optional `agent` Compose profile from the original Stage 6 implementation has been removed; `agent` now starts by default.
 
 `verify-agent.cmd` checks:
 1. Unauthenticated `/api/agent/identity` returns `401`.
@@ -178,8 +180,8 @@ scripts\verify-agent.cmd
 Manual commands (no tokens are printed):
 
 ```cmd
-docker compose --profile agent run --rm --no-deps agent python -m agent_service get /api/agent/identity
-docker compose --profile agent run --rm --no-deps agent python -m agent_service get /api/me --expect-status 401
+docker compose run --rm --no-deps agent python -m agent_service get /api/agent/identity
+docker compose run --rm --no-deps agent python -m agent_service get /api/me --expect-status 401
 ```
 
 In the React app at http://localhost:5173/, sign in as a normal user and click **Probe /api/agent/identity**. The human token is rejected with `401`; the UI shows `Agent probe failed (401)` and no protected agent data.
@@ -199,13 +201,13 @@ Backend tests sign local test tokens and cover both caller classes, missing/wron
 
 | Check | Expected | Status |
 | --- | --- | --- |
-| Backend automated tests | All pass | Passed — 32 passed on 2026-12-24 |
-| Agent automated tests | All pass | Passed — 8 passed on 2026-12-24 |
-| Frontend production build | Builds | Passed — `npm run build` on 2026-12-24 |
-| Compose config (base and `agent` profile) | Valid | Passed — `docker compose config --quiet` on 2026-12-24 |
-| Unauthenticated `/api/agent/identity` | 401 | Pending live run |
-| Agent machine token → `/api/agent/identity` | 200 with agent identity, `delegated_user: null` | Pending live run |
-| Agent token → `/api/me` and `/api/manager/summary` | 401 | Pending live run (pytest passes) |
+| Backend automated tests | All pass | Passed — Stage 6 baseline 32; expanded to 94 in Stage 7 |
+| Agent automated tests | All pass | Passed — Stage 6 baseline 8; expanded to 33 in Stage 7 |
+| Frontend production build | Builds | Passed — `npm run build` on 2026-12-24; repeated for Stage 7 |
+| Compose configuration | Valid | Passed — `docker compose config --quiet` on 2026-12-24; optional profile removed in Stage 7 |
+| Unauthenticated `/api/agent/identity` | 401 | Passed — live `401` on 2026-12-24 |
+| Agent machine token → `/api/agent/identity` | 200 with agent identity, `delegated_user: null` | Pending live run; blocked in local `.env` (`AGENT_CLIENT_SECRET` does not match current Keycloak secret, Keycloak returns `unauthorized_client`) |
+| Agent token → `/api/me` and `/api/manager/summary` | 401 | Pending live run, same credential blocker (pytest passes) |
 | Human token with manager/app-admin roles → `/api/agent/identity` | 401 | Pending live run (pytest passes) |
 | Agent token without `ai-agent` role | 403 | Covered by pytest; live optional |
 | Agent token wrong/missing audience | 401 | Covered by pytest |
@@ -215,5 +217,5 @@ Do not record a live check as passed until you run it.
 ## Limits and next milestone
 
 - Client Credentials proves machine identity only. It is **not** user-delegated authorization; never let a machine token perform user-authorized business actions.
-- The agent token has no user context. Stage 7 will implement user task submission, task authorization, audit records, and evaluate Keycloak Standard Token Exchange for delegation without converting machine authority into user authority.
-- Production hardening (Stage 10) needs HTTPS, managed secrets/rotation, token lifetimes tuned to risk, rate limiting, and audit logging. Keep the client secret server-side only.
+- Stage 7 implements the delegated wallet flow with Standard Token Exchange, single-use task authorization, backend-to-agent dispatch and an independent wallet resource; see [delegated wallet balance](delegated-authorization.md).
+- Production hardening needs HTTPS, managed secrets/rotation, token lifetimes tuned to risk, rate limiting, and audit logging. Keep the client secret server-side only.

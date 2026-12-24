@@ -65,8 +65,8 @@ The suite uses locally signed test tokens for positive and negative audience cas
 
 If the live app returns 401 after upgrading, check the mapper is a Default scope on the frontend client and sign in again; make sure the API audience matches the Compose configuration. If it returns 403, inspect the user's realm role assignments.
 
-## Next milestone: machine identity
+## Next milestones implemented
 
-Create a separate confidential agent client with the service account grant enabled and a narrowly scoped agent permission. Request a client credentials token for a protected agent endpoint, and verify its audience and caller identity independently of human-user authorization. Keep secrets on the server. Then introduce delegated user access, with a separate policy for user intent and task permissions, before evaluating ID-JAG across compatible authorization domains.
+Stage 6 added the confidential `assistant-agent` service account caller with narrow permission and audience validation, documented in [agent identity](agent-identity.md). Stage 7 adds user delegated wallet access with a separate wallet audience, permission scope, Standard Token Exchange and single-use task authorization, documented in [delegated wallet balance](delegated-authorization.md). ID-JAG evaluation across compatible authorization domains remains future work.
 
 References: [Keycloak audience setup](https://www.keycloak.org/docs/latest/server_admin/index.html#_audience), [PyJWT audience validation](https://pyjwt.readthedocs.io/en/stable/usage.html#audience-claim-aud).
